@@ -176,7 +176,12 @@ def head_info(repo: str):
     try:
         sha = run(repo, ["rev-parse", "HEAD"]).strip()
     except GitError:
-        return (None, "", False)
+        # repository senza commit: il branch esiste già come riferimento simbolico
+        try:
+            name = run(repo, ["symbolic-ref", "--short", "HEAD"]).strip()
+        except GitError:
+            name = ""
+        return (name or None, "", False)
     name = run(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).strip()
     if name == "HEAD":
         return (None, sha, True)

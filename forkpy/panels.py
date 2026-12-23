@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QHBoxLayout, QLabel
                                QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout,
                                QWidget)
 
-from . import gitlib
+from . import dialogs, gitlib
 from .gitlib import ChangedFile, STATUS_LABEL
 from .widgets import DiffView, human_date, mono_font
 
@@ -352,6 +352,8 @@ class ChangesPanel(QWidget):
         if not self.staged.count() and not self.chk_amend.isChecked():
             QMessageBox.information(self, "Niente in stage",
                                     "Metti almeno un file in stage prima di committare.")
+            return
+        if not dialogs.ensure_identity(self.repo, self):
             return
         args = ["commit", "-m", text]
         if self.chk_amend.isChecked():

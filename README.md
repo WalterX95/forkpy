@@ -10,10 +10,10 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.0.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
+Scarica `forkpy_1.1.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
-sudo apt install ./forkpy_1.0.0_amd64.deb
+sudo apt install ./forkpy_1.1.0_amd64.deb
 ```
 
 L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
@@ -43,7 +43,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.0.0    # risultato in dist/
+packaging/build-deb.sh 1.1.0    # risultato in dist/
 ```
 
 ## Cosa sa fare
@@ -59,6 +59,11 @@ packaging/build-deb.sh 1.0.0    # risultato in dist/
 
 **Lavoro quotidiano**
 
+- crea un nuovo repository (`git init`) scegliendo branch iniziale e, se vuoi,
+  README.md e .gitignore con il primo commit già fatto
+- gestione dei remote: aggiungi, modifica URL, rimuovi, fetch da un singolo remote
+- identità per i commit (`user.name` e `user.email`) chiesta e salvata al volo quando
+  git non la conosce ancora, per questo repository o per tutti
 - stage / unstage per file o in blocco, anche con doppio clic
 - scarta le modifiche (con conferma), anche sui file non tracciati
 - commit e `--amend`, con `Ctrl+Invio`
@@ -81,6 +86,7 @@ invisibile (`GIT_TERMINAL_PROMPT=0`).
 
 | Tasti | Azione |
 |---|---|
+| `Ctrl+N` | nuovo repository |
 | `Ctrl+O` | apri repository |
 | `Ctrl+R` | aggiorna |
 | `Ctrl+1` | modifiche locali |

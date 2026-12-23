@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDia
                                QStackedWidget, QTableView, QToolBar, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QWidget, QAbstractItemView)
 
-from . import gitlib, graph, theme
+from . import dialogs, gitlib, graph, theme
 from .gitlib import GitError, WipRow
 from .panels import ChangesPanel, CommitDetail
 from .widgets import (COL_AUTHOR, COL_DATE, COL_GRAPH, COL_SHA, CommitModel,
@@ -183,9 +183,17 @@ class MainWindow(QMainWindow):
     def _build_menu(self):
         m = self.menuBar()
         fm = m.addMenu("&Repository")
+        a = QAction("Nuovo repository...", self)
+        a.setShortcut(QKeySequence("Ctrl+N"))
+        a.triggered.connect(self.action_init)
+        fm.addAction(a)
         fm.addAction(self.a_open)
         self.recent_menu = fm.addMenu("Recenti")
         self._rebuild_recent()
+        fm.addSeparator()
+        a = QAction("Identità per i commit...", self)
+        a.triggered.connect(self.action_identity)
+        fm.addAction(a)
         fm.addSeparator()
         a = QAction("Apri nel terminale", self)
         a.triggered.connect(self.action_terminal)
@@ -209,6 +217,8 @@ class MainWindow(QMainWindow):
             ("Merge...", self.action_merge_dialog, None),
             ("Rebase su...", self.action_rebase_dialog, None),
             ("Nuovo tag...", self.action_new_tag, None),
+            (None, None, None),
+            ("Remote del repository...", self.action_remotes, None),
             (None, None, None),
             ("Stash delle modifiche", self.action_stash, "Ctrl+Shift+S"),
             ("Pop dell'ultimo stash", self.action_stash_pop, None),
@@ -358,6 +368,17 @@ class MainWindow(QMainWindow):
     def _update_status(self, d: dict):
         cur = self.current_branch()
         bits = []
+        if not d["head_sha"]:
+            name = self.head_name or "main"
+            self.lbl_status.setText(
+                f"Branch: {name}   ·   nessun commit: metti dei file in stage e "
+                "fai il primo commit")
+            self.a_pull.setText("\u21E3  Pull")
+            self.a_push.setText("\u21E1  Push")
+            has_remote = bool(d["remotes"])
+            for a in (self.a_fetch, self.a_pull, self.a_push):
+                a.setEnabled(has_remote)
+            return
         if self.detached:
             bits.append(f"HEAD scollegato su {d['head_sha'][:8]}")
         else:
@@ -449,8 +470,10 @@ class MainWindow(QMainWindow):
                 if self.model.commit(r) is not None and self.model.commit(r).sha]
 
     # ------------------------------------------------------------------ sidebar
-    def _add_section(self, title: str) -> QTreeWidgetItem:
+    def _add_section(self, title: str, data=None) -> QTreeWidgetItem:
         it = QTreeWidgetItem(self.sidebar, [title])
+        if data is not None:
+            it.setData(0, Qt.UserRole, data)
         f = QFont()
         f.setBold(True)
         f.setPointSize(f.pointSize() - 1)
@@ -496,13 +519,19 @@ class MainWindow(QMainWindow):
                 node.setText(0, "\u2714 " + txt)
 
         for remote in d["remotes"]:
-            rs = self._add_section(remote.upper())
+            rs = self._add_section(remote.upper(), ("remotesection", remote))
             for b in sorted(d["remotes_b"], key=lambda x: x.name):
                 if not b.name.startswith(remote + "/"):
                     continue
                 node = QTreeWidgetItem(rs, [b.name[len(remote) + 1:]])
                 node.setData(0, Qt.UserRole, ("remote", b))
                 node.setForeground(0, QBrush(QColor(self.colors["dim"])))
+
+        if not d["remotes"]:
+            rs = self._add_section("REMOTE")
+            node = QTreeWidgetItem(rs, ["Aggiungi remote..."])
+            node.setData(0, Qt.UserRole, ("addremote", None))
+            node.setForeground(0, QBrush(QColor(self.colors["accent"])))
 
         if d["tags"]:
             ts = self._add_section("TAG")
@@ -526,6 +555,8 @@ class MainWindow(QMainWindow):
         kind, payload = data
         if kind == "changes":
             self.show_changes()
+        elif kind == "addremote":
+            self.action_remotes(add_now=True)
         elif kind in ("branch", "remote"):
             self.select_sha(payload.sha)
         elif kind == "tag":
@@ -592,6 +623,14 @@ class MainWindow(QMainWindow):
             acts["pop"] = menu.addAction("Pop (applica ed elimina)")
             acts["show"] = menu.addAction("Mostra contenuto")
             acts["dropst"] = menu.addAction("Elimina stash...")
+        elif kind == "remotesection":
+            acts["fetchone"] = menu.addAction(f"Fetch da {payload}")
+            acts["editremote"] = menu.addAction("Modifica URL...")
+            acts["delremote"] = menu.addAction("Rimuovi remote...")
+            menu.addSeparator()
+            acts["addremote"] = menu.addAction("Aggiungi un altro remote...")
+        elif kind == "addremote":
+            acts["addremote"] = menu.addAction("Aggiungi remote...")
         elif kind == "changes":
             acts["stash"] = menu.addAction("Stash delle modifiche...")
             acts["stageall"] = menu.addAction("Stage di tutto")
@@ -645,6 +684,14 @@ class MainWindow(QMainWindow):
             self.action_stash()
         elif key == "stageall":
             self.changes.stage_all()
+        elif key == "fetchone":
+            self.op(["fetch", "--prune", payload], f"Fetch da {payload}")
+        elif key == "addremote":
+            self.action_remotes(add_now=True)
+        elif key == "editremote":
+            self._edit_remote(payload)
+        elif key == "delremote":
+            self._remove_remote(payload)
 
     # ------------------------------------------------------------------ menu commit
     def _commit_menu(self, pos):
@@ -768,6 +815,11 @@ class MainWindow(QMainWindow):
         if not branch:
             QMessageBox.information(self, "Push", "HEAD è scollegato: non c'è un branch da inviare.")
             return
+        if not self.data.get("remotes"):
+            if self.confirm("Questo repository non ha nessun remote.\n\n"
+                            "Vuoi aggiungerne uno adesso?", "Push"):
+                self.action_remotes(add_now=True)
+            return
         remote = (self.data["remotes"] or ["origin"])[0]
         b = next((x for x in self.branch_info if x.name == branch), None)
         args = ["push", remote, branch]
@@ -875,6 +927,61 @@ class MainWindow(QMainWindow):
         if cmd and self.confirm(f"Annullare: {state}?"):
             self.git(cmd)
 
+    def action_init(self):
+        start = os.path.dirname(self.repo) if self.repo else os.path.expanduser("~")
+        dlg = dialogs.InitDialog(start, self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        opts = dlg.result_options()
+        if opts["commit"] and opts.get("readme", False) | opts.get("gitignore", False):
+            os.makedirs(opts["path"], exist_ok=True)
+            if not dialogs.ensure_identity(opts["path"], self):
+                opts["commit"] = False
+        try:
+            path, done = dialogs.create_repository(opts)
+        except (OSError, GitError) as exc:
+            QMessageBox.critical(self, "Creazione non riuscita", str(exc))
+            return
+        self.open_repo(path)
+        if done:
+            self.lbl_status.setText("Nuovo repository: " + ", ".join(done))
+
+    def action_remotes(self, add_now: bool = False):
+        if not self.repo:
+            return
+        dlg = dialogs.RemotesDialog(self.repo, self)
+        if add_now:
+            QTimer.singleShot(0, dlg.add)
+        dlg.exec()
+        for name in dlg.to_fetch:
+            self.op(["fetch", "--prune", name], f"Fetch da {name}")
+        if dlg.changed:
+            self.reload()
+
+    def _edit_remote(self, name: str):
+        url = gitlib.run(self.repo, ["remote", "get-url", name], check=False).strip()
+        dlg = dialogs.RemoteEditDialog(self, name=name, url=url, editing=True)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        if self.git(["remote", "set-url", name, dlg.url]) and dlg.chk_fetch.isChecked():
+            self.op(["fetch", "--prune", name], f"Fetch da {name}")
+
+    def _remove_remote(self, name: str):
+        if self.confirm(f"Rimuovere il remote '{name}'?\n\nIl repository remoto non "
+                        "viene toccato: spariscono solo il collegamento e i branch "
+                        "remoti locali."):
+            self.git(["remote", "remove", name])
+
+    def action_identity(self):
+        if not self.repo:
+            return
+        name, email = dialogs.current_identity(self.repo)
+        dlg = dialogs.IdentityDialog(self.repo, self, name, email)
+        if dlg.exec() == QDialog.Accepted and dlg.apply():
+            self.lbl_status.setText(
+                f"Identità per i commit: {dlg.ed_name.text().strip()} "
+                f"<{dlg.ed_email.text().strip()}>")
+
     def action_terminal(self):
         for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal",
                      "xterm"):
@@ -902,6 +1009,7 @@ class MainWindow(QMainWindow):
             view.setPlainText(text)
         lay.addWidget(view)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.button(QDialogButtonBox.Close).setText("Chiudi")
         bb.rejected.connect(dlg.reject)
         lay.addWidget(bb)
         dlg.exec()
@@ -958,6 +1066,7 @@ def _repo_state(repo: str) -> str:
 
 HELP_TEXT = """Scorciatoie da tastiera
 
+  Ctrl+N          Nuovo repository (git init)
   Ctrl+O          Apri un repository
   Ctrl+R          Aggiorna
   Ctrl+1          Vai alle modifiche locali
@@ -980,6 +1089,11 @@ Con il mouse
   Selezione di due commit + tasto destro  ->  confronto fra i due
 
 Note
+
+  Repository > Nuovo repository crea la cartella, esegue git init e, se vuoi,
+  prepara README.md e .gitignore con il primo commit.
+  Git > Remote del repository aggiunge, modifica e rimuove i remote; lo stesso
+  menu compare col tasto destro sulla sezione di un remote nella sidebar.
 
   La riga in cima al grafo, con il quadratino, rappresenta le modifiche
   non ancora committate: cliccandola si apre il pannello di commit.

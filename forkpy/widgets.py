@@ -357,6 +357,7 @@ class OpDialog(QDialog):
         self.out.setFont(mono_font(11))
         lay.addWidget(self.out, 1)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        self.buttons.button(QDialogButtonBox.Close).setText("Chiudi")
         self.buttons.rejected.connect(self.reject)
         self.buttons.button(QDialogButtonBox.Close).setEnabled(False)
         lay.addWidget(self.buttons)
