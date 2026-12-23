@@ -28,6 +28,10 @@ def _env():
     # Mai chiedere credenziali su terminale: bloccherebbe la GUI.
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_PAGER"] = "cat"
+    # Nessun comando deve mai aprire un editor: bloccherebbe l'interfaccia per sempre.
+    env["GIT_EDITOR"] = "true"
+    env["EDITOR"] = "true"
+    env["VISUAL"] = "true"
     env["LC_ALL"] = "C"
     env.pop("GIT_ASKPASS", None)
     env.pop("SSH_ASKPASS", None)
@@ -349,3 +353,93 @@ def file_at(repo: str, sha: str, path: str) -> str:
 
 def commit_stat(repo: str, sha: str) -> str:
     return run(repo, ["show", "--stat", "--format=", sha], check=False)
+
+
+# --------------------------------------------------------------------------- merge assistito
+
+def unmerged_files(repo: str):
+    """File in conflitto con i tre stadi: {path: {1: sha, 2: sha, 3: sha}}."""
+    out = run(repo, ["ls-files", "-u", "-z"])
+    res = {}
+    for entry in out.split("\0"):
+        if not entry:
+            continue
+        meta, _, path = entry.partition("\t")
+        parts = meta.split()
+        if len(parts) != 3 or not path:
+            continue
+        _mode, sha, stage = parts
+        res.setdefault(path, {})[int(stage)] = sha
+    return res
+
+
+def _blob_bytes(repo: str, sha: str) -> bytes:
+    cmd = ["git", "cat-file", "blob", sha]
+    proc = subprocess.run(cmd, cwd=repo, env=_env(), stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE)
+    return proc.stdout
+
+
+def _looks_binary(data: bytes) -> bool:
+    return b"\0" in data[:8000]
+
+
+def auto_merge_file(repo: str, path: str, stages: dict, mode: str = "union"):
+    """Risolve un singolo file in conflitto.
+
+    mode: union (tiene entrambe le versioni), ours, theirs.
+    Restituisce (risolto: bool, descrizione: str).
+    """
+    import tempfile
+
+    full = os.path.join(repo, path)
+    ours_sha, theirs_sha, base_sha = stages.get(2), stages.get(3), stages.get(1)
+
+    # Cancellato da una parte e modificato dall'altra: teniamo la versione che esiste.
+    if ours_sha and not theirs_sha:
+        run(repo, ["checkout", "--ours", "--", path], check=False)
+        run(repo, ["add", "--", path])
+        return True, "cancellato dall'altro ramo: tenuta la tua versione"
+    if theirs_sha and not ours_sha:
+        run(repo, ["checkout", "--theirs", "--", path], check=False)
+        run(repo, ["add", "--", path])
+        return True, "cancellato da te: tenuta la versione dell'altro ramo"
+    if not ours_sha and not theirs_sha:
+        return False, "nessuna delle due versioni è disponibile"
+
+    if mode in ("ours", "theirs"):
+        run(repo, ["checkout", "--" + mode, "--", path], check=False)
+        run(repo, ["add", "--", path])
+        return True, "tenute le modifiche " + ("tue" if mode == "ours" else "dell'altro ramo")
+
+    ours = _blob_bytes(repo, ours_sha)
+    theirs = _blob_bytes(repo, theirs_sha)
+    base = _blob_bytes(repo, base_sha) if base_sha else b""
+    if _looks_binary(ours) or _looks_binary(theirs) or _looks_binary(base):
+        return False, "file binario: va scelta una delle due versioni a mano"
+
+    tmp = tempfile.mkdtemp(prefix="forkpy-merge-")
+    try:
+        names = {}
+        for key, data in (("ours", ours), ("base", base), ("theirs", theirs)):
+            names[key] = os.path.join(tmp, key)
+            with open(names[key], "wb") as fh:
+                fh.write(data)
+        proc = subprocess.run(
+            ["git", "merge-file", "--union", "-p", names["ours"], names["base"],
+             names["theirs"]],
+            cwd=repo, env=_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if proc.returncode < 0:
+            return False, "git merge-file non è riuscito a unire il file"
+        os.makedirs(os.path.dirname(full) or repo, exist_ok=True)
+        with open(full, "wb") as fh:
+            fh.write(proc.stdout)
+        run(repo, ["add", "--", path])
+        return True, "unite le modifiche di entrambi i rami"
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def merge_in_progress(repo: str) -> bool:
+    return os.path.exists(os.path.join(repo, ".git", "MERGE_HEAD"))

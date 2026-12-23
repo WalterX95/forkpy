@@ -18,10 +18,10 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.2.2_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
+Scarica `forkpy_1.3.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
-sudo apt install ./forkpy_1.2.2_amd64.deb
+sudo apt install ./forkpy_1.3.0_amd64.deb
 ```
 
 L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
@@ -51,7 +51,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.2.2    # risultato in dist/
+packaging/build-deb.sh 1.3.0    # risultato in dist/
 ```
 
 ## Cosa sa fare
@@ -100,6 +100,25 @@ packaging/build-deb.sh 1.2.2    # risultato in dist/
   in corso con possibilità di annullarli
 - tema scuro e tema chiaro
 
+**Merge automatico (facoltativo, spento di default)**
+
+In *Vista → Impostazioni* (`Ctrl+,`) una casella attiva la risoluzione automatica
+dei conflitti. Quando due persone toccano file diversi git unisce già tutto da
+solo; questa opzione interviene nel caso difficile, cioè quando **entrambi avete
+cambiato le stesse righe**: invece di fermarsi e lasciare i marcatori `<<<<<<<`
+nel file, ForkPy unisce le due versioni.
+
+- tre modi: *unisci entrambe le versioni*, *tieni le mie*, *tieni quelle dell'altro*
+- se un file è stato cancellato da un ramo e modificato dall'altro, viene conservata
+  la versione modificata
+- i file binari non si possono unire: restano in conflitto e lo dice chiaramente
+- un riepilogo elenca file per file che cosa è stato fatto
+- di default il merge **non viene committato**, così puoi rileggerlo nel pannello
+  delle modifiche prima di confermarlo
+
+> Unire righe che si sovrappongono può produrre codice che non compila o che fa due
+> volte la stessa cosa: va sempre riletto. Per questo l'opzione è spenta di default.
+
 Le operazioni di rete girano in un thread separato con finestra di avanzamento:
 l'interfaccia non si blocca, e git non chiede mai credenziali su un terminale
 invisibile (`GIT_TERMINAL_PROMPT=0`).
@@ -118,6 +137,7 @@ invisibile (`GIT_TERMINAL_PROMPT=0`).
 | `Ctrl+B` | nuovo branch |
 | `Ctrl+Shift+F` / `L` / `P` | fetch / pull / push |
 | `Ctrl+Shift+S` | stash |
+| `Ctrl+,` | impostazioni |
 | `Ctrl+T` | cambia tema |
 | `Ctrl+Q` | esci |
 

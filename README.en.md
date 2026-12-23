@@ -21,11 +21,11 @@ diffs, staging and committing one click away — no commands to memorise.
 
 ### Debian/Ubuntu package (recommended)
 
-Download `forkpy_1.2.2_amd64.deb` from the latest
+Download `forkpy_1.3.0_amd64.deb` from the latest
 [release](https://github.com/WalterX95/forkpy/releases/latest) and install it:
 
 ```bash
-sudo apt install ./forkpy_1.2.2_amd64.deb
+sudo apt install ./forkpy_1.3.0_amd64.deb
 ```
 
 The executable is self-contained: Qt 6 and the Python interpreter are bundled, so
@@ -55,7 +55,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.2.2    # output in dist/
+packaging/build-deb.sh 1.3.0    # output in dist/
 ```
 
 ## What it does
@@ -104,6 +104,25 @@ packaging/build-deb.sh 1.2.2    # output in dist/
   is in progress, with the option to abort it
 - dark and light themes
 
+**Automatic merge (optional, off by default)**
+
+In *Vista → Impostazioni* (`Ctrl+,`) a checkbox turns on automatic conflict
+resolution. When two people touch different files git already merges everything on
+its own; this option steps in for the hard case, when **both of you changed the same
+lines**: instead of stopping and leaving `<<<<<<<` markers in the file, ForkPy merges
+the two versions together.
+
+- three modes: *keep both versions*, *keep mine*, *keep theirs*
+- if a file was deleted on one branch and modified on the other, the modified version
+  is kept
+- binary files cannot be merged: they stay in conflict and are reported as such
+- a summary lists, file by file, what was done
+- by default the merge is **not committed**, so you can read it over in the changes
+  panel before confirming it
+
+> Merging overlapping lines can produce code that does not compile, or that does the
+> same thing twice: always read the result. That is why the option is off by default.
+
 Network operations run in a separate thread with a progress window: the interface
 never freezes, and git never asks for credentials on an invisible terminal
 (`GIT_TERMINAL_PROMPT=0`).
@@ -122,6 +141,7 @@ never freezes, and git never asks for credentials on an invisible terminal
 | `Ctrl+B` | new branch |
 | `Ctrl+Shift+F` / `L` / `P` | fetch / pull / push |
 | `Ctrl+Shift+S` | stash |
+| `Ctrl+,` | settings |
 | `Ctrl+T` | switch theme |
 | `Ctrl+Q` | quit |
 

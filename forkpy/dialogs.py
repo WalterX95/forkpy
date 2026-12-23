@@ -748,3 +748,142 @@ class BookmarksDialog(QDialog):
             return
         del self.items[i]
         self.refresh()
+
+
+# --------------------------------------------------------------------- impostazioni
+
+MERGE_DEFAULT = {"auto": False, "strategia": "union", "verifica": True}
+STRATEGIE = [
+    ("union", "Unisci entrambe le versioni (tiene le righe di tutti e due)"),
+    ("ours", "Tieni le mie modifiche dove c'è conflitto"),
+    ("theirs", "Tieni le modifiche dell'altro ramo dove c'è conflitto"),
+]
+
+
+class SettingsDialog(QDialog):
+    """Impostazioni generali del programma."""
+
+    def __init__(self, settings: dict, parent=None):
+        super().__init__(parent)
+        from PySide6.QtWidgets import QComboBox, QGroupBox, QSpinBox
+        self.setWindowTitle("Impostazioni")
+        self.setMinimumWidth(640)
+        s = settings
+        merge = dict(MERGE_DEFAULT)
+        merge.update(s.get("merge") or {})
+        lay = QVBoxLayout(self)
+
+        # --- aspetto
+        g1 = QGroupBox("Aspetto")
+        f1 = QFormLayout(g1)
+        self.cmb_tema = QComboBox()
+        self.cmb_tema.addItem("Scuro", "dark")
+        self.cmb_tema.addItem("Chiaro", "light")
+        self.cmb_tema.setCurrentIndex(1 if s.get("theme") == "light" else 0)
+        f1.addRow("Tema:", self.cmb_tema)
+        self.spin_commit = QSpinBox()
+        self.spin_commit.setRange(500, 200000)
+        self.spin_commit.setSingleStep(1000)
+        self.spin_commit.setValue(int(s.get("max_commits", 20000)))
+        self.spin_commit.setSuffix(" commit")
+        f1.addRow("Storia letta al massimo:", self.spin_commit)
+        lay.addWidget(g1)
+
+        # --- merge automatico
+        g2 = QGroupBox("Merge automatico")
+        v2 = QVBoxLayout(g2)
+        self.chk_auto = QCheckBox(
+            "Risolvi da solo i conflitti di merge, prendendo le modifiche di entrambi i rami")
+        self.chk_auto.setChecked(bool(merge.get("auto")))
+        v2.addWidget(self.chk_auto)
+        spiega = QLabel(
+            "Quando due persone toccano file diversi, git unisce già tutto da solo. "
+            "Questa opzione interviene nel caso difficile: quando entrambi avete "
+            "cambiato le stesse righe. ForkPy allora unisce le due versioni invece di "
+            "fermarsi e lasciarti i marcatori <<<<<<< nel file.")
+        spiega.setWordWrap(True)
+        spiega.setObjectName("dim")
+        v2.addWidget(spiega)
+        f2 = QFormLayout()
+        self.cmb_strategia = QComboBox()
+        for key, testo in STRATEGIE:
+            self.cmb_strategia.addItem(testo, key)
+        idx = max(0, [k for k, _ in STRATEGIE].index(merge.get("strategia", "union"))
+                  if merge.get("strategia", "union") in [k for k, _ in STRATEGIE] else 0)
+        self.cmb_strategia.setCurrentIndex(idx)
+        f2.addRow("Nelle righe in conflitto:", self.cmb_strategia)
+        v2.addLayout(f2)
+        self.chk_verifica = QCheckBox(
+            "Non committare il merge: lascialo da controllare nel pannello delle modifiche")
+        self.chk_verifica.setChecked(bool(merge.get("verifica", True)))
+        v2.addWidget(self.chk_verifica)
+        avviso = QLabel(
+            "\u26A0 Unire automaticamente righe che si sovrappongono può produrre codice "
+            "che non compila o che fa due volte la stessa cosa: rileggi sempre il "
+            "risultato prima di pubblicarlo. I file binari restano da risolvere a mano.")
+        avviso.setWordWrap(True)
+        avviso.setStyleSheet("color: #e0a33a;")
+        v2.addWidget(avviso)
+        lay.addWidget(g2)
+
+        for w in (self.cmb_strategia, self.chk_verifica):
+            w.setEnabled(self.chk_auto.isChecked())
+        self.chk_auto.toggled.connect(
+            lambda on: [w.setEnabled(on) for w in (self.cmb_strategia, self.chk_verifica)])
+
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Cancel).setText("Annulla")
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def valori(self) -> dict:
+        return {
+            "theme": self.cmb_tema.currentData(),
+            "max_commits": self.spin_commit.value(),
+            "merge": {
+                "auto": self.chk_auto.isChecked(),
+                "strategia": self.cmb_strategia.currentData(),
+                "verifica": self.chk_verifica.isChecked(),
+            },
+        }
+
+
+class MergeReportDialog(QDialog):
+    """Riepilogo di che cosa ha fatto il merge automatico."""
+
+    def __init__(self, risolti, irrisolti, titolo: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Merge automatico")
+        self.resize(760, 420)
+        lay = QVBoxLayout(self)
+        testa = QLabel(titolo)
+        testa.setWordWrap(True)
+        testa.setObjectName("title")
+        lay.addWidget(testa)
+        tree = QTreeWidget()
+        tree.setHeaderLabels(["File", "Esito"])
+        tree.setRootIsDecorated(False)
+        tree.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        tree.header().setSectionResizeMode(1, QHeaderView.Stretch)
+        for path, nota in risolti:
+            it = QTreeWidgetItem(tree, [path, "\u2713 " + nota])
+            it.setForeground(1, QColor_("#6bbf59"))
+        for path, nota in irrisolti:
+            it = QTreeWidgetItem(tree, [path, "\u2717 " + nota])
+            it.setForeground(1, QColor_("#d4607f"))
+        lay.addWidget(tree, 1)
+        nota = QLabel("Controlla il risultato prima di committare: le righe unite "
+                      "automaticamente possono richiedere una sistemata.")
+        nota.setWordWrap(True)
+        nota.setObjectName("dim")
+        lay.addWidget(nota)
+        bb = QDialogButtonBox(QDialogButtonBox.Close)
+        bb.button(QDialogButtonBox.Close).setText("Chiudi")
+        bb.rejected.connect(self.accept)
+        lay.addWidget(bb)
+
+
+def QColor_(nome):
+    from PySide6.QtGui import QBrush, QColor
+    return QBrush(QColor(nome))

@@ -61,6 +61,7 @@ class MainWindow(QMainWindow):
         self.data = {"remotes": []}
         self._keep_sha = None
         self._reload_pending = False
+        self._flash = ""
 
         self.setWindowTitle(APP_NAME)
         self.resize(*self.settings.get("size", [1420, 880]))
@@ -255,6 +256,11 @@ class MainWindow(QMainWindow):
             gm.addAction(a)
 
         vm = m.addMenu("&Vista")
+        a = QAction("Impostazioni...", self)
+        a.setShortcut(QKeySequence("Ctrl+,"))
+        a.triggered.connect(self.action_settings)
+        vm.addAction(a)
+        vm.addSeparator()
         a = QAction("Tema chiaro/scuro", self)
         a.setShortcut(QKeySequence("Ctrl+T"))
         a.triggered.connect(self.toggle_theme)
@@ -278,9 +284,11 @@ class MainWindow(QMainWindow):
         self.delegate.colors = self.colors
 
     def toggle_theme(self):
-        light = self.colors is theme.LIGHT
-        self.colors = theme.DARK if light else theme.LIGHT
-        self.settings["theme"] = "dark" if light else "light"
+        self._set_theme("dark" if self.colors is theme.LIGHT else "light")
+
+    def _set_theme(self, nome: str):
+        self.colors = theme.LIGHT if nome == "light" else theme.DARK
+        self.settings["theme"] = nome
         save_settings(self.settings)
         self.apply_theme()
         from .widgets import DiffHighlighter
@@ -433,13 +441,14 @@ class MainWindow(QMainWindow):
             if self.table.currentIndex().isValid() else None
         self._keep_sha = cur.sha if cur is not None else None
         self.lbl_status.setText("Lettura del repository...")
-        submit(self._collect, self._loaded, self._load_failed, self.repo)
+        submit(self._collect, self._loaded, self._load_failed, self.repo,
+               int(self.settings.get("max_commits", MAX_COMMITS)))
 
     @staticmethod
-    def _collect(repo: str) -> dict:
+    def _collect(repo: str, limite: int = MAX_COMMITS) -> dict:
         head_name, head_sha, detached = gitlib.head_info(repo)
         try:  # noqa: SIM105
-            commits = gitlib.log(repo, limit=MAX_COMMITS)
+            commits = gitlib.log(repo, limit=limite)
         except gitlib.GitError:
             commits = []          # repository senza commit
         staged, unstaged, conflicts = gitlib.status(repo)
@@ -501,6 +510,11 @@ class MainWindow(QMainWindow):
         if self.stack.currentWidget() is self.detail and self.table.currentIndex().isValid():
             self._commit_selected(self.table.currentIndex(), None)
 
+    def flash(self, testo: str):
+        """Messaggio di esito che resta visibile anche dopo il ricaricamento."""
+        self._flash = testo
+        self.lbl_status.setText(testo)
+
     def _update_status(self, d: dict):
         cur = self.current_branch()
         bits = []
@@ -532,7 +546,11 @@ class MainWindow(QMainWindow):
         bits.append(f"{len(self.commits)} commit")
         if d["state"]:
             bits.append("\u26A0 " + d["state"])
-        self.lbl_status.setText("   ·   ".join(bits))
+        testo = "   ·   ".join(bits)
+        if self._flash:
+            testo = self._flash + "   ·   " + testo
+            self._flash = ""
+        self.lbl_status.setText(testo)
         label_pull = "\u21E3  Pull"
         label_push = "\u21E1  Push"
         if cur:
@@ -928,7 +946,7 @@ class MainWindow(QMainWindow):
         dlg.exec()
         if dlg.code == 0:
             first = (dlg.text.splitlines() or [""])[0]
-            self.lbl_status.setText(f"\u2713 {title}" + (f" — {first}" if first else ""))
+            self.flash(f"\u2713 {title}" + (f" — {first}" if first else ""))
         if self.repo:
             self.reload()
         return dlg.code
@@ -976,8 +994,97 @@ class MainWindow(QMainWindow):
             return
         self.git(["checkout", "-b", local, "--track", b.name])
 
+    def action_settings(self):
+        prima_tema = self.settings.get("theme", "dark")
+        dlg = dialogs.SettingsDialog(self.settings, self)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        valori = dlg.valori()
+        self.settings.update(valori)
+        save_settings(self.settings)
+        if valori["theme"] != prima_tema:
+            self._set_theme(valori["theme"])
+            from .widgets import DiffHighlighter
+            for view in (self.detail.diff, self.changes.diff):
+                view.hl = DiffHighlighter(view.document(), self.colors)
+                view.hl.rehighlight()
+            self.detail.colors = self.changes.colors = self.colors
+        stato = "attivo" if valori["merge"]["auto"] else "non attivo"
+        self.lbl_status.setText(f"Impostazioni salvate — merge automatico {stato}")
+        if self.repo:
+            self.reload()
+
+    def merge_config(self) -> dict:
+        conf = dict(dialogs.MERGE_DEFAULT)
+        conf.update(self.settings.get("merge") or {})
+        return conf
+
     def merge(self, name: str):
-        self.op(["merge", "--no-edit", name], f"Merge di {name}")
+        conf = self.merge_config()
+        if not conf.get("auto"):
+            self.op(["merge", "--no-edit", name], f"Merge di {name}")
+            return
+        self._merge_assistito(name, conf)
+
+    def _merge_assistito(self, name: str, conf: dict):
+        """Merge con risoluzione automatica dei conflitti."""
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            code, out = gitlib.run_full(self.repo, ["merge", "--no-commit", name])
+            conflitti = gitlib.unmerged_files(self.repo)
+            risolti, irrisolti = [], []
+            for path, stages in sorted(conflitti.items()):
+                try:
+                    ok, nota = gitlib.auto_merge_file(self.repo, path, stages,
+                                                      conf.get("strategia", "union"))
+                except GitError as exc:
+                    ok, nota = False, str(exc).splitlines()[0]
+                (risolti if ok else irrisolti).append((path, nota))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        if code != 0 and not conflitti:
+            QMessageBox.critical(self, f"Merge di {name}",
+                                 out.strip() or "git non è riuscito a fare il merge.")
+            self.reload()
+            return
+
+        if "Already up to date" in out or "Già aggiornato" in out:
+            self.flash(f"Niente da unire: {name} è già incluso")
+            self.reload()
+            return
+
+        ff = not gitlib.merge_in_progress(self.repo) and not conflitti
+        committato = ff            # fast-forward: git ha già aggiornato il branch
+        if not ff and not irrisolti and not conf.get("verifica", True):
+            code2, out2 = gitlib.run_full(self.repo, ["commit", "--no-edit"])
+            committato = code2 == 0
+            if not committato and out2.strip():
+                QMessageBox.warning(self, "Commit del merge", out2.strip())
+
+        if conflitti:
+            if committato:
+                titolo = (f"Merge di {name}: {len(risolti)} file in conflitto risolti "
+                          "automaticamente e merge committato.")
+            elif irrisolti:
+                titolo = (f"Merge di {name}: {len(risolti)} file risolti, "
+                          f"{len(irrisolti)} ancora da sistemare a mano.")
+            else:
+                titolo = (f"Merge di {name}: {len(risolti)} file in conflitto risolti "
+                          "automaticamente. Controlla e poi committa.")
+            self.flash(("\u2713 " if not irrisolti else "\u26A0 ") + titolo)
+            dialogs.MergeReportDialog(risolti, irrisolti, titolo, self).exec()
+        elif ff:
+            self.flash(f"\u2713 {name} applicato in avanti (fast-forward)")
+        elif committato:
+            self.flash(f"\u2713 Merge di {name} completato senza conflitti")
+        else:
+            self.flash(
+                f"\u2713 Merge di {name} senza conflitti: pronto da committare")
+
+        self.reload()
+        if not committato:
+            self.show_changes()
 
     def rebase(self, onto: str):
         if self.confirm(f"Rebase di {self.head_name} su {onto}?\n\n"
@@ -1134,7 +1241,7 @@ class MainWindow(QMainWindow):
                                  stderr=subprocess.DEVNULL)
             except (FileNotFoundError, OSError):
                 continue
-            self.lbl_status.setText(f"Cartella aperta: {target}")
+            self.flash(f"Cartella aperta: {target}")
             return
         QMessageBox.information(
             self, "File manager non trovato",
@@ -1236,6 +1343,7 @@ HELP_TEXT = """Scorciatoie da tastiera
   Ctrl+Shift+P    Push
   Ctrl+Shift+S    Stash
   Ctrl+E          Apri la cartella del repository nel file manager
+  Ctrl+,          Impostazioni (tema, merge automatico, storia letta)
   Ctrl+T          Cambia tema
   Ctrl+Q          Esci
 
@@ -1264,4 +1372,9 @@ Note
   La riga in cima al grafo, con il quadratino, rappresenta le modifiche
   non ancora committate: cliccandola si apre il pannello di commit.
   Pull è volutamente --ff-only: se serve un merge, usa Git > Merge.
+
+  Merge automatico (Vista > Impostazioni, spento di default): quando tu e un
+  collega avete cambiato le stesse righe, ForkPy unisce le due versioni invece
+  di lasciare i marcatori <<<<<<< nel file. I binari restano da risolvere a
+  mano e, salvo tua scelta diversa, il merge resta da controllare e committare.
 """
