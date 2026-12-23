@@ -826,10 +826,17 @@ class SettingsDialog(QDialog):
         v2.addWidget(avviso)
         lay.addWidget(g2)
 
-        for w in (self.cmb_strategia, self.chk_verifica):
-            w.setEnabled(self.chk_auto.isChecked())
+        # Le opzioni restano sempre modificabili: una nota avvisa quando la
+        # casella principale è spenta, invece di bloccare i controlli.
+        self.lbl_spento = QLabel(
+            "La casella qui sopra è spenta: queste due scelte entreranno in uso "
+            "quando la attiverai.")
+        self.lbl_spento.setWordWrap(True)
+        self.lbl_spento.setObjectName("dim")
+        v2.addWidget(self.lbl_spento)
+        self.lbl_spento.setVisible(not self.chk_auto.isChecked())
         self.chk_auto.toggled.connect(
-            lambda on: [w.setEnabled(on) for w in (self.cmb_strategia, self.chk_verifica)])
+            lambda on: self.lbl_spento.setVisible(not on))
 
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Cancel).setText("Annulla")

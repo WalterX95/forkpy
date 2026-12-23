@@ -279,6 +279,7 @@ class MainWindow(QMainWindow):
         hm.addAction(a)
 
     def apply_theme(self):
+        _apply_palette(self.colors)
         self.setStyleSheet(theme.stylesheet(self.colors))
         self.model.colors = self.colors
         self.delegate.colors = self.colors
@@ -1308,6 +1309,27 @@ class MainWindow(QMainWindow):
         self.settings["size"] = [self.width(), self.height()]
         save_settings(self.settings)
         super().closeEvent(event)
+
+
+def _apply_palette(colors: dict):
+    """Colori di base dell'applicazione: servono ai menu a tendina e ai tooltip,
+    che non seguono sempre il foglio di stile."""
+    from PySide6.QtGui import QColor, QPalette
+    pal = QPalette()
+    coppie = (
+        (QPalette.Window, "bg"), (QPalette.WindowText, "text"),
+        (QPalette.Base, "panel"), (QPalette.AlternateBase, "bg"),
+        (QPalette.Text, "text"), (QPalette.Button, "panel"),
+        (QPalette.ButtonText, "text"), (QPalette.Highlight, "sel"),
+        (QPalette.HighlightedText, "selText"), (QPalette.ToolTipBase, "panel"),
+        (QPalette.ToolTipText, "text"), (QPalette.PlaceholderText, "dim"),
+        (QPalette.Link, "accent"),
+    )
+    for ruolo, chiave in coppie:
+        pal.setColor(ruolo, QColor(colors[chiave]))
+    pal.setColor(QPalette.Disabled, QPalette.Text, QColor(colors["dim"]))
+    pal.setColor(QPalette.Disabled, QPalette.ButtonText, QColor(colors["dim"]))
+    QApplication.setPalette(pal)
 
 
 def _repo_state(repo: str) -> str:

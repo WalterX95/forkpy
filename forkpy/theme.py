@@ -82,10 +82,14 @@ QTabBar::tab {{ background: {panel}; border: 1px solid {border}; padding: 5px 12
 QTabBar::tab:selected {{ background: {bg}; border-bottom-color: {bg}; }}
 QProgressBar {{ border: 1px solid {border}; border-radius: 4px; text-align: center; }}
 QProgressBar::chunk {{ background: {accent}; }}
-QComboBox {{ background: {panel}; border: 1px solid {border}; border-radius: 5px;
-             padding: 5px 8px; }}
-QComboBox QAbstractItemView {{ background: {panel}; border: 1px solid {border};
-             selection-background-color: {sel}; }}
+QComboBox {{ background: {panel}; color: {text}; border: 1px solid {border};
+             border-radius: 5px; padding: 5px 8px; combobox-popup: 0; }}
+QComboBox:hover {{ border-color: {accent}; }}
+QComboBox:disabled {{ color: {dim}; background: {bg}; }}
+QComboBox QAbstractItemView {{ background: {panel}; color: {text};
+             border: 1px solid {border}; padding: 2px;
+             selection-background-color: {sel}; selection-color: {selText}; }}
+QComboBox QAbstractItemView::item {{ min-height: 24px; padding: 2px 6px; }}
 """
 
 

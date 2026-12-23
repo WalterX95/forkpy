@@ -21,11 +21,11 @@ diffs, staging and committing one click away — no commands to memorise.
 
 ### Debian/Ubuntu package (recommended)
 
-Download `forkpy_1.3.0_amd64.deb` from the latest
+Download `forkpy_1.3.1_amd64.deb` from the latest
 [release](https://github.com/WalterX95/forkpy/releases/latest) and install it:
 
 ```bash
-sudo apt install ./forkpy_1.3.0_amd64.deb
+sudo apt install ./forkpy_1.3.1_amd64.deb
 ```
 
 The executable is self-contained: Qt 6 and the Python interpreter are bundled, so
@@ -55,7 +55,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.3.0    # output in dist/
+packaging/build-deb.sh 1.3.1    # output in dist/
 ```
 
 ## What it does
