@@ -10,7 +10,7 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.0.0_amd64.deb` dalla sezione *Releases* e installa:
+Scarica `forkpy_1.0.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
 sudo apt install ./forkpy_1.0.0_amd64.deb
@@ -26,7 +26,7 @@ Testato su Ubuntu 24.04 LTS (amd64).
 ### Dai sorgenti
 
 ```bash
-git clone https://github.com/<utente>/forkpy.git
+git clone https://github.com/WalterX95/forkpy.git
 cd forkpy
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
