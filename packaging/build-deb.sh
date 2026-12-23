@@ -33,7 +33,7 @@ install -d "$ROOT/opt/forkpy" "$ROOT/usr/bin" "$ROOT/usr/share/applications" \
            "$ROOT/usr/share/doc/forkpy" "$ROOT/usr/share/icons/hicolor/scalable/apps" \
            "$ROOT/DEBIAN"
 cp -a "$DIST/forkpy/." "$ROOT/opt/forkpy/"
-for s in 16 22 24 32 48 64 128 256; do
+for s in 16 22 24 32 48 64 128 256 512; do
     install -D -m644 "$HERE/packaging/icons/$s.png" \
         "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/forkpy.png"
 done

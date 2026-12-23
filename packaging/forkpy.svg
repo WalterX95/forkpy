@@ -1,13 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="52" fill="#25282d"/>
-  <g fill="none" stroke-width="14" stroke-linecap="round">
-    <path d="M86 56 V200" stroke="#4aa3df"/>
-    <path d="M86 164 C86 124, 170 150, 170 112" stroke="#6bbf59"/>
-    <path d="M170 112 V60" stroke="#6bbf59"/>
+  <defs>
+    <linearGradient id="sfondo" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#333a45"/>
+      <stop offset="1" stop-color="#171a1f"/>
+    </linearGradient>
+    <radialGradient id="alone" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#4aa3df" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#4aa3df" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nBlu" cx="0.33" cy="0.28" r="0.95">
+      <stop offset="0" stop-color="#8ec9ee"/><stop offset="1" stop-color="#4aa3df"/>
+    </radialGradient>
+    <radialGradient id="nVerde" cx="0.33" cy="0.28" r="0.95">
+      <stop offset="0" stop-color="#9ed98f"/><stop offset="1" stop-color="#6bbf59"/>
+    </radialGradient>
+    <radialGradient id="nAmbra" cx="0.33" cy="0.28" r="0.95">
+      <stop offset="0" stop-color="#f0c877"/><stop offset="1" stop-color="#e0a33a"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" ry="56" fill="url(#sfondo)"/>
+  <rect x="1" y="1" width="254" height="254" rx="55" ry="55" fill="none"
+        stroke="#ffffff" stroke-opacity="0.12" stroke-width="2"/>
+  <circle cx="128" cy="148" r="105" fill="url(#alone)"/>
+  <g fill="none" stroke-width="18" stroke-linecap="round">
+    <path d="M128 212 V148" stroke="#4aa3df"/>
+    <path d="M128 148 C128 112, 190 118, 190 74" stroke="#6bbf59"/>
+    <path d="M128 148 C128 112, 66 118, 66 74" stroke="#e0a33a"/>
   </g>
-  <circle cx="86" cy="56" r="20" fill="#4aa3df"/>
-  <circle cx="86" cy="164" r="20" fill="#4aa3df"/>
-  <circle cx="86" cy="200" r="20" fill="#4aa3df"/>
-  <circle cx="170" cy="112" r="20" fill="#6bbf59"/>
-  <circle cx="170" cy="60" r="20" fill="#25282d" stroke="#6bbf59" stroke-width="13"/>
+  <circle cx="128" cy="212" r="22" fill="url(#nBlu)" stroke="#2f6d99" stroke-width="2"/>
+  <circle cx="128" cy="148" r="22" fill="url(#nBlu)" stroke="#2f6d99" stroke-width="2"/>
+  <circle cx="66"  cy="74"  r="22" fill="url(#nAmbra)" stroke="#9a6f21" stroke-width="2"/>
+  <circle cx="190" cy="74"  r="22" fill="url(#nVerde)" stroke="#47823a" stroke-width="2"/>
 </svg>

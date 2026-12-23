@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.png" alt="ForkPy" width="880">
+</p>
+
 # ForkPy
 
 **Client git grafico per Linux, in stile [Fork](https://git-fork.com/).**
@@ -10,10 +14,10 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.2.1_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
+Scarica `forkpy_1.2.2_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
-sudo apt install ./forkpy_1.2.1_amd64.deb
+sudo apt install ./forkpy_1.2.2_amd64.deb
 ```
 
 L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
@@ -43,7 +47,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.2.1    # risultato in dist/
+packaging/build-deb.sh 1.2.2    # risultato in dist/
 ```
 
 ## Cosa sa fare
