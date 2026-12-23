@@ -641,6 +641,7 @@ class BookmarksDialog(QDialog):
         row = QHBoxLayout()
         for text, slot in (("Aggiungi cartella...", self.add_local),
                            ("Aggiungi URL remoto...", self.add_remote),
+                           ("Apri la cartella", self.open_folder),
                            ("Rinomina...", self.rename),
                            ("Rimuovi", self.remove)):
             b = QPushButton(text)
@@ -715,6 +716,20 @@ class BookmarksDialog(QDialog):
             return
         self.items.append({"kind": "remote", "url": url, "name": name})
         self.refresh()
+
+    def open_folder(self):
+        i = self._index()
+        if i is None:
+            return
+        item = self.items[i]
+        if item.get("kind") != "local":
+            QMessageBox.information(self, "Repository remoto",
+                                    "Questo repository non è ancora stato clonato: "
+                                    "non c'è una cartella da aprire.")
+            return
+        win = self.parent().window() if self.parent() else None
+        if win is not None and hasattr(win, "open_in_file_manager"):
+            win.open_in_file_manager(item.get("path", ""))
 
     def rename(self):
         i = self._index()

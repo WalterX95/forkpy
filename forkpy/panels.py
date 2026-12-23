@@ -407,9 +407,10 @@ class ChangesPanel(QWidget):
         elif a2 is not None and act is a2:
             self._discard(files)
         elif act is a3:
-            import subprocess
             target = os.path.dirname(os.path.join(self.repo, files[0].path))
-            subprocess.Popen(["xdg-open", target])
+            win = self.window()
+            if hasattr(win, "open_in_file_manager"):
+                win.open_in_file_manager(target)
         elif act is a4:
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText("\n".join(f.path for f in files))

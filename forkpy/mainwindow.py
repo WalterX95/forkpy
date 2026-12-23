@@ -217,8 +217,9 @@ class MainWindow(QMainWindow):
         a = QAction("Apri nel terminale", self)
         a.triggered.connect(self.action_terminal)
         fm.addAction(a)
-        a = QAction("Apri nel file manager", self)
-        a.triggered.connect(lambda: subprocess.Popen(["xdg-open", self.repo]))
+        a = QAction("Apri la cartella in locale", self)
+        a.setShortcut(QKeySequence("Ctrl+E"))
+        a.triggered.connect(lambda: self.open_in_file_manager())
         fm.addAction(a)
         fm.addSeparator()
         a = QAction("Esci", self)
@@ -356,6 +357,11 @@ class MainWindow(QMainWindow):
                 a.triggered.connect(lambda _=False, u=url: self.action_clone(u))
                 m.addAction(a)
         m.addSection("Altro")
+        a = QAction("Apri la cartella in locale", self)
+        a.setToolTip(self.repo or "")
+        a.setEnabled(bool(self.repo) and os.path.isdir(self.repo or ""))
+        a.triggered.connect(lambda: self.open_in_file_manager())
+        m.addAction(a)
         a = QAction("Apri una cartella...", self)
         a.triggered.connect(self.action_open)
         m.addAction(a)
@@ -1113,6 +1119,27 @@ class MainWindow(QMainWindow):
                 f"Identità per i commit: {dlg.ed_name.text().strip()} "
                 f"<{dlg.ed_email.text().strip()}>")
 
+    def open_in_file_manager(self, path: str = ""):
+        """Apre la cartella nel file manager del sistema."""
+        target = path or self.repo
+        if not target:
+            return
+        if not os.path.isdir(target):
+            QMessageBox.information(self, "Cartella non trovata", target)
+            return
+        for cmd in (["xdg-open", target], ["nemo", target], ["nautilus", target],
+                    ["dolphin", target], ["thunar", target], ["pcmanfm", target]):
+            try:
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+            except (FileNotFoundError, OSError):
+                continue
+            self.lbl_status.setText(f"Cartella aperta: {target}")
+            return
+        QMessageBox.information(
+            self, "File manager non trovato",
+            f"Non sono riuscito ad aprire la cartella:\n\n{target}")
+
     def action_terminal(self):
         for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal",
                      "xterm"):
@@ -1208,6 +1235,7 @@ HELP_TEXT = """Scorciatoie da tastiera
   Ctrl+Shift+L    Pull (solo fast-forward)
   Ctrl+Shift+P    Push
   Ctrl+Shift+S    Stash
+  Ctrl+E          Apri la cartella del repository nel file manager
   Ctrl+T          Cambia tema
   Ctrl+Q          Esci
 

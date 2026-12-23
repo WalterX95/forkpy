@@ -10,10 +10,10 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.2.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
+Scarica `forkpy_1.2.1_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
-sudo apt install ./forkpy_1.2.0_amd64.deb
+sudo apt install ./forkpy_1.2.1_amd64.deb
 ```
 
 L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
@@ -43,7 +43,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.2.0    # risultato in dist/
+packaging/build-deb.sh 1.2.1    # risultato in dist/
 ```
 
 ## Cosa sa fare
@@ -67,6 +67,9 @@ packaging/build-deb.sh 1.2.0    # risultato in dist/
   memorizzati, locali (si aprono subito) e remoti (si clonano al volo); ogni
   repository aperto viene ricordato, con il suo remote, e l'elenco si gestisce
   da *Gestisci l'elenco*
+- **apri la cartella nel file manager** dal menu del selettore, da
+  *Repository → Apri la cartella in locale* (Ctrl+E) o dalla gestione dell'elenco,
+  per le modifiche al volo fuori da git
 
 **Lavoro quotidiano**
 
@@ -99,6 +102,7 @@ invisibile (`GIT_TERMINAL_PROMPT=0`).
 |---|---|
 | `Ctrl+N` | nuovo repository |
 | `Ctrl+Shift+N` | clona da URL |
+| `Ctrl+E` | apri la cartella nel file manager |
 | `Ctrl+O` | apri repository |
 | `Ctrl+R` | aggiorna |
 | `Ctrl+1` | modifiche locali |
