@@ -1,0 +1,132 @@
+# ForkPy
+
+**Client git grafico per Linux, in stile [Fork](https://git-fork.com/).**
+Scritto in Python con Qt 6 (PySide6): grafo dei commit a corsie colorate, diff
+affiancato, stage e commit a portata di clic — senza dover ricordare i comandi.
+
+![ForkPy, vista principale](docs/screenshot.png)
+
+## Installazione
+
+### Pacchetto Debian/Ubuntu (consigliato)
+
+Scarica `forkpy_1.0.0_amd64.deb` dalla sezione *Releases* e installa:
+
+```bash
+sudo apt install ./forkpy_1.0.0_amd64.deb
+```
+
+L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
+pip né un ambiente virtuale**. Dopo l'installazione trovi *ForkPy* nel menu
+applicazioni, oppure lanci `forkpy` (facoltativamente con la cartella del
+repository: `forkpy ~/progetti/mio-repo`).
+
+Testato su Ubuntu 24.04 LTS (amd64).
+
+### Dai sorgenti
+
+```bash
+git clone https://github.com/<utente>/forkpy.git
+cd forkpy
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+./forkpy.sh                     # oppure: .venv/bin/python -m forkpy
+```
+
+Su Ubuntu 24.04 Qt 6 richiede una libreria che non è sempre presente:
+
+```bash
+sudo apt install libxcb-cursor0
+```
+
+### Ricostruire il pacchetto .deb
+
+```bash
+.venv/bin/pip install pyinstaller
+packaging/build-deb.sh 1.0.0    # risultato in dist/
+```
+
+## Cosa sa fare
+
+**Storia del repository**
+
+- grafo a corsie colorate con curve fra i rami, pallino pieno per i commit
+  normali, cerchio vuoto per i merge, anello attorno a `HEAD`
+- badge per branch locali, branch remoti e tag direttamente sulla riga
+- riga in cima per le modifiche non ancora committate
+- filtro rapido su messaggio, autore e SHA
+- dettaglio del commit: autore, data, genitori, elenco dei file e diff colorato
+
+**Lavoro quotidiano**
+
+- stage / unstage per file o in blocco, anche con doppio clic
+- scarta le modifiche (con conferma), anche sui file non tracciati
+- commit e `--amend`, con `Ctrl+Invio`
+- stash: crea, applica, pop, elimina, anteprima del contenuto
+- branch: crea, checkout, rinomina, elimina, merge, rebase
+- commit: checkout, cherry-pick, revert, reset soft/mixed/hard, copia SHA
+- confronto fra due commit selezionati, o fra un commit e la copia di lavoro
+- tag: crea, elimina, push
+- fetch, pull (`--ff-only`), push con `-u` automatico al primo invio
+- cronologia di un singolo file (`--follow`)
+- indicatore ↑↓ per commit da inviare e da scaricare, avviso di merge o rebase
+  in corso con possibilità di annullarli
+- tema scuro e tema chiaro
+
+Le operazioni di rete girano in un thread separato con finestra di avanzamento:
+l'interfaccia non si blocca, e git non chiede mai credenziali su un terminale
+invisibile (`GIT_TERMINAL_PROMPT=0`).
+
+## Scorciatoie
+
+| Tasti | Azione |
+|---|---|
+| `Ctrl+O` | apri repository |
+| `Ctrl+R` | aggiorna |
+| `Ctrl+1` | modifiche locali |
+| `Ctrl+Invio` | commit |
+| `Ctrl+B` | nuovo branch |
+| `Ctrl+Shift+F` / `L` / `P` | fetch / pull / push |
+| `Ctrl+Shift+S` | stash |
+| `Ctrl+T` | cambia tema |
+| `Ctrl+Q` | esci |
+
+Doppio clic su un branch nella sidebar: checkout. Doppio clic su un file:
+stage o unstage. Tasto destro ovunque: il menu contestuale con il resto.
+
+## Com'è fatto
+
+```
+forkpy/gitlib.py      wrapper sui comandi git (subprocess, nessuna dipendenza)
+forkpy/graph.py       calcolo delle corsie del grafo
+forkpy/widgets.py     modello dei commit, disegno del grafo, vista diff
+forkpy/panels.py      dettaglio del commit e area delle modifiche
+forkpy/mainwindow.py  finestra, sidebar, menu, azioni git
+packaging/            icone e script di creazione del .deb
+```
+
+Nessun binding libgit2: ForkPy chiama l'eseguibile `git`, quindi si comporta
+esattamente come la riga di comando e rispetta la configurazione del repository.
+Le preferenze (ultimo repository, recenti, tema, dimensione della finestra)
+stanno in `~/.config/forkpy/settings.json`.
+
+## Limiti noti
+
+- testato su Linux (X11 e Wayland via Qt); non è previsto il supporto Windows
+- il merge con conflitti va risolto con un editor esterno: ForkPy segnala i file
+  in conflitto ma non integra un merge tool
+- `pull` è volutamente solo fast-forward; per un merge vero si usa *Git → Merge*
+- repository molto grandi: la storia viene letta fino a 20.000 commit
+
+## Licenza
+
+[MIT](LICENSE) © 2026 Walter Antonelli
+
+---
+
+**English summary** — ForkPy is a graphical git client for Linux inspired by Fork,
+written in Python and PySide6 (Qt 6). It shows the commit history as a coloured
+lane graph and covers the everyday workflow: staging, commit and amend, branches,
+merge, rebase, cherry-pick, revert, reset, stash, tags, fetch/pull/push, side-by-side
+coloured diffs, dark and light themes. A self-contained `.deb` is available in the
+releases; the interface is in Italian.

@@ -1,0 +1,12 @@
+# ambiente e build
+.venv/
+lib/
+dist/
+build/
+*.spec
+__pycache__/
+*.py[cod]
+
+# sistema
+.DS_Store
+*.swp
