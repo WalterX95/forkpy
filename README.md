@@ -2,6 +2,10 @@
   <img src="docs/banner.png" alt="ForkPy" width="880">
 </p>
 
+<p align="center">
+  <b>🇮🇹 Italiano</b> · <a href="README.en.md">🇬🇧 English</a>
+</p>
+
 # ForkPy
 
 **Client git grafico per Linux, in stile [Fork](https://git-fork.com/).**
@@ -150,9 +154,9 @@ stanno in `~/.config/forkpy/settings.json`.
 
 ---
 
-**English summary** — ForkPy is a graphical git client for Linux inspired by Fork,
-written in Python and PySide6 (Qt 6). It shows the commit history as a coloured
-lane graph and covers the everyday workflow: staging, commit and amend, branches,
-merge, rebase, cherry-pick, revert, reset, stash, tags, fetch/pull/push, side-by-side
-coloured diffs, dark and light themes. A self-contained `.deb` is available in the
-releases; the interface is in Italian.
+🇬🇧 **English** — the full documentation is in [README.en.md](README.en.md).
+ForkPy is a graphical git client for Linux inspired by Fork, written in Python and
+PySide6 (Qt 6): coloured lane graph, staging, commit and amend, branches, merge,
+rebase, cherry-pick, revert, reset, stash, tags, clone from GitHub, fetch/pull/push
+and coloured diffs. A self-contained `.deb` is available in the releases; the user
+interface is in Italian.

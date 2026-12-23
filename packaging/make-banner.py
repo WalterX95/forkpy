@@ -1,5 +1,10 @@
-"""Crea docs/banner.png (1280x640): icona, nome, descrizione e schermata.
-Uso: .venv/bin/python packaging/make-banner.py"""
+"""Crea le immagini di presentazione 1280x640 (icona, nome, descrizione, schermata).
+
+Uso:
+    .venv/bin/python packaging/make-banner.py          -> docs/banner.png (italiano)
+    .venv/bin/python packaging/make-banner.py en       -> docs/banner-en.png (inglese)
+    .venv/bin/python packaging/make-banner.py tutte    -> entrambe
+"""
 import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtGui import (QGuiApplication, QImage, QPainter, QPainterPath, QColor,
@@ -10,6 +15,29 @@ from PySide6.QtCore import Qt, QPointF, QRectF
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H = 1280, 640
 BLU, VERDE, AMBRA = "#4aa3df", "#6bbf59", "#e0a33a"
+
+TESTI = {
+    "it": {
+        "file": "docs/banner.png",
+        "sottotitolo": "Client git grafico per Linux, in stile Fork:\n"
+                       "il grafo, il diff e il commit a portata di clic.",
+        "voci": ["Grafo a corsie colorate, branch e tag",
+                 "Stage, commit, merge, rebase, stash",
+                 "Clona da GitHub e cambia repository al volo",
+                 "Pacchetto .deb autonomo: niente pip"],
+        "piede": "Python + PySide6 (Qt 6)   \u00b7   licenza MIT   \u00b7   Debian / Ubuntu",
+    },
+    "en": {
+        "file": "docs/banner-en.png",
+        "sottotitolo": "A graphical git client for Linux, Fork-style:\n"
+                       "the commit graph, diffs and commits, one click away.",
+        "voci": ["Colour-coded commit graph, branches and tags",
+                 "Stage, commit, merge, rebase, stash",
+                 "Clone from GitHub, switch repository in one click",
+                 "Self-contained .deb package: no pip needed"],
+        "piede": "Python + PySide6 (Qt 6)   \u00b7   MIT licence   \u00b7   Debian / Ubuntu",
+    },
+}
 
 
 def famiglia():
@@ -29,9 +57,8 @@ def ombra(p, rect: QRectF, raggio=14, passi=14):
         p.drawRoundedRect(r, raggio + i, raggio + i)
 
 
-def main():
-    app = QGuiApplication([])
-    fam = famiglia()
+def disegna(lingua: str, fam: str) -> str:
+    t = TESTI[lingua]
     img = QImage(W, H, QImage.Format_ARGB32)
     p = QPainter(img)
     p.setRenderHint(QPainter.Antialiasing)
@@ -73,14 +100,10 @@ def main():
     f = QFont(fam, 17)
     p.setFont(f)
     p.setPen(QColor("#9fb0c0"))
-    p.drawText(QRectF(76, 202, 560, 90), Qt.TextWordWrap | Qt.AlignTop,
-               "Client git grafico per Linux, in stile Fork:\n"
-               "il grafo, il diff e il commit a portata di clic.")
+    p.drawText(QRectF(76, 202, 580, 90), Qt.TextWordWrap | Qt.AlignTop,
+               t["sottotitolo"])
 
-    voci = [("Grafo a corsie colorate, branch e tag", BLU),
-            ("Stage, commit, merge, rebase, stash", VERDE),
-            ("Clona da GitHub e cambia repository al volo", AMBRA),
-            ("Pacchetto .deb autonomo: niente pip", BLU)]
+    voci = list(zip(t["voci"], (BLU, VERDE, AMBRA, BLU)))
     y = 318
     f = QFont(fam, 15)
     p.setFont(f)
@@ -95,8 +118,7 @@ def main():
     f = QFont(fam, 13)
     p.setFont(f)
     p.setPen(QColor("#73808c"))
-    p.drawText(QRectF(76, 520, 520, 30), Qt.AlignVCenter | Qt.AlignLeft,
-               "Python + PySide6 (Qt 6)   ·   licenza MIT   ·   Debian / Ubuntu")
+    p.drawText(QRectF(76, 520, 580, 30), Qt.AlignVCenter | Qt.AlignLeft, t["piede"])
 
     # schermata
     shot = QImage(os.path.join(HERE, "docs/screenshot.png"))
@@ -119,10 +141,22 @@ def main():
         p.drawPath(path)
     p.end()
 
-    out = os.path.join(HERE, "docs/banner.png")
+    out = os.path.join(HERE, t["file"])
     os.makedirs(os.path.dirname(out), exist_ok=True)
     img.save(out)
-    print("creato", out)
+    return out
+
+
+def main():
+    import sys
+    scelta = (sys.argv[1] if len(sys.argv) > 1 else "it").lower()
+    lingue = ["it", "en"] if scelta in ("tutte", "all", "both") else [scelta]
+    app = QGuiApplication([])
+    fam = famiglia()
+    for lingua in lingue:
+        if lingua not in TESTI:
+            raise SystemExit(f"lingua sconosciuta: {lingua} (usa it, en o tutte)")
+        print("creato", disegna(lingua, fam))
 
 
 if __name__ == "__main__":
