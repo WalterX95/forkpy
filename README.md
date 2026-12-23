@@ -10,10 +10,10 @@ affiancato, stage e commit a portata di clic — senza dover ricordare i comandi
 
 ### Pacchetto Debian/Ubuntu (consigliato)
 
-Scarica `forkpy_1.1.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
+Scarica `forkpy_1.2.0_amd64.deb` dall'ultima [release](https://github.com/WalterX95/forkpy/releases/latest) e installa:
 
 ```bash
-sudo apt install ./forkpy_1.1.0_amd64.deb
+sudo apt install ./forkpy_1.2.0_amd64.deb
 ```
 
 L'eseguibile è autonomo: include Qt 6 e l'interprete Python, quindi **non servono
@@ -43,7 +43,7 @@ sudo apt install libxcb-cursor0
 
 ```bash
 .venv/bin/pip install pyinstaller
-packaging/build-deb.sh 1.1.0    # risultato in dist/
+packaging/build-deb.sh 1.2.0    # risultato in dist/
 ```
 
 ## Cosa sa fare
@@ -56,6 +56,17 @@ packaging/build-deb.sh 1.1.0    # risultato in dist/
 - riga in cima per le modifiche non ancora committate
 - filtro rapido su messaggio, autore e SHA
 - dettaglio del commit: autore, data, genitori, elenco dei file e diff colorato
+
+**Repository**
+
+- **clona da URL** (GitHub, GitLab, server aziendale, cartella condivisa), con
+  scelta della destinazione e dei sottomoduli; se sul computer c'è la CLI
+  [gh](https://cli.github.com) autenticata, un pulsante elenca i tuoi repository
+  GitHub e ne compila l'URL
+- **selettore dei repository** accanto al filtro: un menu con tutti quelli
+  memorizzati, locali (si aprono subito) e remoti (si clonano al volo); ogni
+  repository aperto viene ricordato, con il suo remote, e l'elenco si gestisce
+  da *Gestisci l'elenco*
 
 **Lavoro quotidiano**
 
@@ -87,6 +98,7 @@ invisibile (`GIT_TERMINAL_PROMPT=0`).
 | Tasti | Azione |
 |---|---|
 | `Ctrl+N` | nuovo repository |
+| `Ctrl+Shift+N` | clona da URL |
 | `Ctrl+O` | apri repository |
 | `Ctrl+R` | aggiorna |
 | `Ctrl+1` | modifiche locali |

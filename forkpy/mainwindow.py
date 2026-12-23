@@ -9,6 +9,7 @@ from typing import List, Optional
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog,
+                               QToolButton,
                                QHeaderView, QInputDialog, QLabel, QLineEdit, QMainWindow,
                                QMenu, QMessageBox, QPlainTextEdit, QSplitter,
                                QStackedWidget, QTableView, QToolBar, QTreeWidget,
@@ -59,6 +60,7 @@ class MainWindow(QMainWindow):
         self.filter_text = ""
         self.data = {"remotes": []}
         self._keep_sha = None
+        self._reload_pending = False
 
         self.setWindowTitle(APP_NAME)
         self.resize(*self.settings.get("size", [1420, 880]))
@@ -112,6 +114,17 @@ class MainWindow(QMainWindow):
         spacer.setSizePolicy(spacer.sizePolicy().horizontalPolicy().Expanding,
                              spacer.sizePolicy().verticalPolicy().Preferred)
         tb.addWidget(spacer)
+
+        self.repo_btn = QToolButton()
+        self.repo_btn.setText("Repository  \u25BE")
+        self.repo_btn.setPopupMode(QToolButton.InstantPopup)
+        self.repo_btn.setToolTip("Passa a un altro repository memorizzato")
+        self.repo_menu = QMenu(self)
+        self.repo_menu.setToolTipsVisible(True)
+        self.repo_menu.aboutToShow.connect(self._rebuild_repo_menu)
+        self.repo_btn.setMenu(self.repo_menu)
+        tb.addWidget(self.repo_btn)
+
         self.search = QLineEdit()
         self.search.setPlaceholderText("Filtra i commit...")
         self.search.setClearButtonEnabled(True)
@@ -188,8 +201,14 @@ class MainWindow(QMainWindow):
         a.triggered.connect(self.action_init)
         fm.addAction(a)
         fm.addAction(self.a_open)
-        self.recent_menu = fm.addMenu("Recenti")
-        self._rebuild_recent()
+        a = QAction("Clona repository...", self)
+        a.setShortcut(QKeySequence("Ctrl+Shift+N"))
+        a.triggered.connect(self.action_clone)
+        fm.addAction(a)
+        fm.addSeparator()
+        a = QAction("Repository memorizzati...", self)
+        a.triggered.connect(self.action_bookmarks)
+        fm.addAction(a)
         fm.addSeparator()
         a = QAction("Identità per i commit...", self)
         a.triggered.connect(self.action_identity)
@@ -272,12 +291,104 @@ class MainWindow(QMainWindow):
             self.reload()
 
     # ------------------------------------------------------------------ repo
-    def _rebuild_recent(self):
-        self.recent_menu.clear()
-        for path in self.settings.get("recent", [])[:12]:
-            a = QAction(path, self)
-            a.triggered.connect(lambda _=False, p=path: self.open_repo(p))
-            self.recent_menu.addAction(a)
+    # ------------------------------------------------------------- segnalibri
+    def bookmarks(self) -> List[dict]:
+        bms = self.settings.setdefault("bookmarks", [])
+        if not bms and self.settings.get("recent"):
+            for path in self.settings["recent"]:
+                bms.append({"kind": "local", "path": path,
+                            "name": os.path.basename(path.rstrip("/"))})
+        return bms
+
+    def _remember(self, path: str):
+        """Aggiunge o aggiorna il repository nell'elenco memorizzato."""
+        bms = self.bookmarks()
+        try:
+            origin = gitlib.run(path, ["remote", "get-url", "origin"],
+                                check=False).strip()
+        except Exception:
+            origin = ""
+        for b in bms:
+            if b.get("kind") == "local" and b.get("path") == path:
+                b.setdefault("name", os.path.basename(path.rstrip("/")))
+                if origin:
+                    b["remote"] = origin
+                bms.remove(b)
+                bms.insert(0, b)
+                break
+        else:
+            entry = {"kind": "local", "path": path,
+                     "name": os.path.basename(path.rstrip("/"))}
+            if origin:
+                entry["remote"] = origin
+            bms.insert(0, entry)
+        del bms[24:]
+        save_settings(self.settings)
+
+    def _rebuild_repo_menu(self):
+        m = self.repo_menu
+        m.clear()
+        bms = self.bookmarks()
+        locals_ = [b for b in bms if b.get("kind") == "local"]
+        remotes = [b for b in bms if b.get("kind") == "remote"]
+        if locals_:
+            m.addSection("Locali")
+            for b in locals_:
+                path = b.get("path", "")
+                exists = os.path.isdir(path)
+                label = b.get("name") or os.path.basename(path.rstrip("/"))
+                if b.get("remote"):
+                    label += "   \u2197"
+                a = QAction(label, self)
+                a.setToolTip(path + (f"\n{b['remote']}" if b.get("remote") else "")
+                             + ("" if exists else "\n(cartella non trovata)"))
+                a.setCheckable(True)
+                a.setChecked(os.path.normpath(path) == os.path.normpath(self.repo or ""))
+                a.setEnabled(exists)
+                a.triggered.connect(lambda _=False, p=path: self.open_repo(p))
+                m.addAction(a)
+        if remotes:
+            m.addSection("Remoti da clonare")
+            for b in remotes:
+                url = b.get("url", "")
+                a = QAction(b.get("name") or url, self)
+                a.setToolTip(url)
+                a.triggered.connect(lambda _=False, u=url: self.action_clone(u))
+                m.addAction(a)
+        m.addSection("Altro")
+        a = QAction("Apri una cartella...", self)
+        a.triggered.connect(self.action_open)
+        m.addAction(a)
+        a = QAction("Clona da URL...", self)
+        a.triggered.connect(lambda: self.action_clone())
+        m.addAction(a)
+        a = QAction("Nuovo repository...", self)
+        a.triggered.connect(self.action_init)
+        m.addAction(a)
+        m.addSeparator()
+        a = QAction("Gestisci l'elenco...", self)
+        a.triggered.connect(self.action_bookmarks)
+        m.addAction(a)
+
+    def action_bookmarks(self):
+        dlg = dialogs.BookmarksDialog(self.bookmarks(), self)
+        dlg.exec()
+        self.settings["bookmarks"] = dlg.items
+        save_settings(self.settings)
+
+    def action_clone(self, url: str = ""):
+        start = os.path.dirname(self.repo) if self.repo else os.path.expanduser("~")
+        dlg = dialogs.CloneDialog(start, self, url or "")
+        if dlg.exec() != QDialog.Accepted:
+            return
+        args = ["clone", "--progress"]
+        if dlg.submodules:
+            args.append("--recurse-submodules")
+        args += [dlg.url, dlg.dest]
+        os.makedirs(dlg.parent_dir, exist_ok=True)
+        if self.op(args, f"Clonazione di {os.path.basename(dlg.dest)}",
+                   cwd=dlg.parent_dir) == 0:
+            self.open_repo(dlg.dest)
 
     def action_open(self):
         start = self.settings.get("last_repo") or os.path.expanduser("~")
@@ -294,18 +405,24 @@ class MainWindow(QMainWindow):
             return
         self.repo = root
         recent = [r for r in self.settings.get("recent", []) if r != root]
-        self.settings["recent"] = [root] + recent
+        self.settings["recent"] = [root] + recent[:19]
         self.settings["last_repo"] = root
-        save_settings(self.settings)
-        self._rebuild_recent()
-        self.setWindowTitle(f"{os.path.basename(root)} — {APP_NAME}")
+        self._remember(root)
+        name = os.path.basename(root.rstrip("/")) or root
+        self.repo_btn.setText(f"{name}  \u25BE")
+        self.setWindowTitle(f"{name} — {APP_NAME}")
         self.lbl_repo.setText(root)
         self.reload()
 
     def reload(self):
-        if not self.repo or self.loading:
+        if not self.repo:
+            return
+        if self.loading:
+            # un caricamento è già in corso: ne faremo un altro appena finisce
+            self._reload_pending = True
             return
         self.loading = True
+        self._reload_pending = False
         cur = self.model.commit(self.table.currentIndex().row()) \
             if self.table.currentIndex().isValid() else None
         self._keep_sha = cur.sha if cur is not None else None
@@ -315,12 +432,13 @@ class MainWindow(QMainWindow):
     @staticmethod
     def _collect(repo: str) -> dict:
         head_name, head_sha, detached = gitlib.head_info(repo)
-        try:
+        try:  # noqa: SIM105
             commits = gitlib.log(repo, limit=MAX_COMMITS)
         except gitlib.GitError:
             commits = []          # repository senza commit
         staged, unstaged, conflicts = gitlib.status(repo)
         return {
+            "repo": repo,
             "head_name": head_name, "head_sha": head_sha, "detached": detached,
             "commits": commits,
             "branches": gitlib.branches(repo), "remotes_b": gitlib.branches(repo, True),
@@ -331,13 +449,25 @@ class MainWindow(QMainWindow):
             "state": _repo_state(repo),
         }
 
-    def _load_failed(self, msg: str):
+    def _after_load(self):
         self.loading = False
+        if self._reload_pending:
+            self._reload_pending = False
+            QTimer.singleShot(0, self.reload)
+
+    def _load_failed(self, msg: str):
+        self._after_load()
         self.lbl_status.setText("Errore: " + msg.splitlines()[0] if msg else "Errore")
         QMessageBox.critical(self, "Errore di lettura", msg)
 
     def _loaded(self, d: dict):
-        self.loading = False
+        if d.get("repo") and self.repo and \
+                os.path.normpath(d["repo"]) != os.path.normpath(self.repo):
+            # risultato di un repository che nel frattempo è stato cambiato
+            self.loading = False
+            self.reload()
+            return
+        self._after_load()
         self.data = d
         self.head_name = d["head_name"]
         self.head_sha = d["head_sha"]
@@ -786,14 +916,15 @@ class MainWindow(QMainWindow):
             self.reload()
         return True
 
-    def op(self, args: List[str], title: str):
+    def op(self, args: List[str], title: str, cwd: Optional[str] = None):
         """Comando lungo/di rete, con finestra di avanzamento."""
-        dlg = OpDialog(self.repo, args, title, self, self.colors)
+        dlg = OpDialog(cwd or self.repo, args, title, self, self.colors)
         dlg.exec()
         if dlg.code == 0:
             first = (dlg.text.splitlines() or [""])[0]
             self.lbl_status.setText(f"\u2713 {title}" + (f" — {first}" if first else ""))
-        self.reload()
+        if self.repo:
+            self.reload()
         return dlg.code
 
     def confirm(self, text: str, title: str = "Conferma") -> bool:
@@ -1067,6 +1198,7 @@ def _repo_state(repo: str) -> str:
 HELP_TEXT = """Scorciatoie da tastiera
 
   Ctrl+N          Nuovo repository (git init)
+  Ctrl+Shift+N    Clona un repository da URL
   Ctrl+O          Apri un repository
   Ctrl+R          Aggiorna
   Ctrl+1          Vai alle modifiche locali
@@ -1089,6 +1221,12 @@ Con il mouse
   Selezione di due commit + tasto destro  ->  confronto fra i due
 
 Note
+
+  Il pulsante col nome del repository, accanto al filtro, apre l'elenco di quelli
+  memorizzati: i locali si aprono subito, i remoti si clonano al volo. Si gestisce
+  con Gestisci l'elenco, e ogni repository aperto ci finisce da solo.
+  Clona da URL sa anche leggere l'elenco dei tuoi repository GitHub, se sul
+  computer c'è la CLI gh autenticata.
 
   Repository > Nuovo repository crea la cartella, esegue git init e, se vuoi,
   prepara README.md e .gitignore con il primo commit.
